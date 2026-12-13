@@ -1,6 +1,6 @@
 ---
 name: mcp-acp-bridge
-description: Orchestrate multiple ACP agents (Gemini, Claude, etc.) using a stateful tool-based bridge. Use when you need to manage background generations, run agents in different directories, or track real-time tool logs across multiple connections.
+description: Orchestrate multiple ACP agents (Gemini, Claude, Codex, OpenCode, omp, etc.) using a stateful tool-based bridge. Use when you need to manage background generations, run agents in different directories, or track real-time tool logs across multiple connections.
 ---
 
 # MCP-ACP Bridge Guide
@@ -13,10 +13,11 @@ This skill provides instructions for using the `mcp-acp-bridge` server to intera
 Initialize and manage your agent instances.
 
 - **`initialize_client`**: Connect to a preconfigured agent.
-  - `agent`: Choose from `gemini`, `claude-code`, etc. See [agents.md](references/agents.md) for the full list.
+  - `agent`: Choose from `gemini`, `opencode`, `omp`, `claude`, `codex`, `qwen`, `copilot`, `cline`, `kimi`, `cursor`, `hermes`, or `custom`. See [agents.md](references/agents.md) for the full list.
   - `connectionId`: Assign a unique name to this session.
   - `cwd`: (Optional) Set the agent's working directory.
   - `extraArgs`: (Optional) Pass flags like `["--model", "gemini-2.0-flash"]`.
+  - `command` / `args`: (Optional) Launch any other ACP agent with `agent: "custom"`.
 
 - **`list_connections`**: See all active agents, their directories, and whether they are `Idle` or `Generating`.
 - **`close_connection`**: Terminate an agent and clean up its state.

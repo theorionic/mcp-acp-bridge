@@ -6,7 +6,7 @@ import {
 import { spawn, ChildProcess, execSync } from "child_process";
 import { Readable, Writable } from "stream";
 import { ClientSideConnection, ndJsonStream, PROTOCOL_VERSION, SessionId } from "@agentclientprotocol/sdk";
-import { PRECONFIGURED_AGENTS } from "./config.js";
+import { PRECONFIGURED_AGENTS, type AgentConfig } from "./config.js";
 import { ACPClientHandler, ToolApprovalMode } from "./client.js";
 
 function checkBinaryExists(command: string): boolean {
@@ -16,6 +16,11 @@ function checkBinaryExists(command: string): boolean {
   } catch {
     return false;
   }
+}
+
+function isValidExecutable(command: string): boolean {
+  // Allow executable names and paths, but no shell metacharacters.
+  return /^[A-Za-z0-9_./+-]+$/.test(command);
 }
 
 const INIT_TIMEOUT_MS = 30000;
@@ -71,7 +76,7 @@ export class ACPServer {
     this.server = new Server(
       {
         name: "mcp-acp-bridge",
-        version: "1.2.2",
+        version: "1.3.0",
       },
       {
         capabilities: {
@@ -91,14 +96,14 @@ export class ACPServer {
         tools: [
           {
             name: "initialize_client",
-            description: `Initialize a new ACP agent connection. Supported agents: ${agentKeys}. You can pass custom arguments like --model. Set toolApprovalMode to "manual" to hold tool call permissions for explicit approval via approve_tool_call.`,
+            description: `Initialize a new ACP agent connection. Supported agents: ${agentKeys}, or 'custom' with 'command' for any other ACP agent. You can pass custom arguments like --model. Set toolApprovalMode to "manual" to hold tool call permissions for explicit approval via approve_tool_call.`,
             inputSchema: {
               type: "object",
               properties: {
                 agent: { 
                   type: "string", 
-                  description: "The preconfigured agent to connect to.",
-                  enum: Object.keys(PRECONFIGURED_AGENTS) 
+                  description: "The preconfigured agent to connect to, or 'custom' to launch any other ACP-compatible executable.",
+                  enum: [...Object.keys(PRECONFIGURED_AGENTS), "custom"]
                 },
                 connectionId: { 
                   type: "string", 
@@ -107,6 +112,15 @@ export class ACPServer {
                 cwd: { 
                   type: "string", 
                   description: "Working directory for the agent. Overrides the default agent directory." 
+                },
+                command: {
+                  type: "string",
+                  description: "Executable that starts an ACP server over stdio. Required when agent is 'custom'."
+                },
+                args: {
+                  type: "array",
+                  items: { type: "string" },
+                  description: "Base arguments for a custom agent (e.g., ['acp']). Only used when agent is 'custom'."
                 },
                 extraArgs: {
                   type: "array",
@@ -298,14 +312,38 @@ export class ACPServer {
     agent: string;
     connectionId: string;
     cwd?: string;
+    command?: string;
+    args?: string[];
     extraArgs?: string[];
     env?: Record<string, string>;
     authMethodId?: string;
     toolApprovalMode?: ToolApprovalMode;
   }) {
-    const { agent, connectionId, cwd, extraArgs = [], env, authMethodId, toolApprovalMode = "auto" } = args;
-    const config = PRECONFIGURED_AGENTS[agent];
-    if (!config) throw new Error(`Agent '${agent}' not found. Available: ${Object.keys(PRECONFIGURED_AGENTS).join(", ")}`);
+    const { agent, connectionId, cwd, command, args: customArgs = [], extraArgs = [], env, authMethodId, toolApprovalMode = "auto" } = args;
+
+    let config: AgentConfig;
+    if (agent === "custom") {
+      if (typeof command !== "string" || command.length === 0) {
+        throw new Error("Agent 'custom' requires a 'command' (the executable that starts an ACP server over stdio).");
+      }
+      if (!isValidExecutable(command)) {
+        throw new Error(`Invalid command '${command}'. Use an executable name or path without shell metacharacters.`);
+      }
+      config = {
+        command,
+        args: Array.isArray(customArgs) ? customArgs : [],
+        installInstructions: `Install '${command}' and make sure it is on your PATH.`,
+      };
+    } else {
+      const preconfigured = PRECONFIGURED_AGENTS[agent];
+      if (!preconfigured) {
+        throw new Error(
+          `Agent '${agent}' not found. Available: ${Object.keys(PRECONFIGURED_AGENTS).join(", ")}. ` +
+          "Use agent 'custom' with 'command' to launch any other ACP agent."
+        );
+      }
+      config = preconfigured;
+    }
 
     if (!checkBinaryExists(config.command)) {
       throw new Error(
@@ -381,7 +419,7 @@ export class ACPServer {
         await connection.initialize({
           protocolVersion: PROTOCOL_VERSION,
           clientCapabilities: {},
-          clientInfo: { name: "mcp-acp-bridge", version: "1.2.2" }
+          clientInfo: { name: "mcp-acp-bridge", version: "1.3.0" }
         });
 
         if (authMethodId) {

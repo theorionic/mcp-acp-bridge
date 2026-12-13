@@ -1,6 +1,6 @@
 # mcp-acp-bridge
 
-A Model Context Protocol (MCP) server that provides a bridge to interact with any Agent Client Protocol (ACP) compatible agent (like Gemini CLI, Claude Code, OpenCode, Codex, Pi, Aider, etc.) through a stateful tool-based interface.
+A Model Context Protocol (MCP) server that provides a bridge to interact with any Agent Client Protocol (ACP) compatible agent (like Gemini CLI, Claude Code, OpenAI Codex, OpenCode, Oh My Pi, Qwen Code, Cline, Kimi, Cursor, or Hermes Agent) through a stateful tool-based interface.
 
 ## Features
 
@@ -57,12 +57,39 @@ To use this bridge in your IDE (like Zed, Cursor, or VS Code with an MCP extensi
 
 ### 2. Preconfigured Agent Details
 
-When calling `initialize_client`, use the following `agent` keys:
+When calling `initialize_client`, use one of the following `agent` keys:
 
 | Agent Key | Command Used | Requirements / Setup |
 |-----------|--------------|----------------------|
 | `gemini` | `gemini --acp` | Install Gemini CLI: `npm install -g @google/gemini-cli` |
 | `opencode` | `opencode acp` | Install OpenCode: `npm install -g opencode-ai` |
+| `omp` | `omp acp` | Install Oh My Pi: `curl -fsSL https://omp.sh/install \| sh` |
+| `claude` | `claude-agent-acp` | Install the Claude ACP adapter: `npm install -g @agentclientprotocol/claude-agent-acp` |
+| `codex` | `codex-acp` | Install the Codex ACP adapter: `npm install -g @agentclientprotocol/codex-acp` |
+| `qwen` | `qwen --acp` | Install Qwen Code: `npm install -g @qwen-code/qwen-code` |
+| `copilot` | `copilot --acp --stdio` | Install Copilot CLI: `npm install -g @github/copilot` |
+| `cline` | `cline --acp` | Install Cline CLI: `npm install -g cline` |
+| `kimi` | `kimi acp` | Install Kimi Code CLI: `npm install -g @moonshot-ai/kimi-code` |
+| `cursor` | `agent acp` | Install the Cursor CLI (ships with the Cursor app): https://cursor.com/cli |
+| `hermes` | `hermes acp` | Install Hermes Agent: `curl -fsSL https://hermes-agent.nousresearch.com/install.sh \| bash` |
+| `custom` | any executable | Pass `command` and `args` to launch any other ACP-compatible agent. |
+
+Every agent is launched over stdio and must speak ACP. Each preconfigured agent is checked for presence on `PATH` before launch, and a missing binary returns the install command shown above.
+
+### 2.1 Custom Agents
+
+If an ACP agent is not in the table, use `agent: "custom"` with the executable and its arguments:
+
+```json
+{
+  "agent": "custom",
+  "connectionId": "my-agent",
+  "command": "my-acp-agent",
+  "args": ["acp"]
+}
+```
+
+`extraArgs` is appended after the agent's base arguments and works for both preconfigured and custom agents.
 
 ### 3. Adding to Specific AI Agents
 
@@ -128,9 +155,11 @@ npm start
 Initializes a new ACP connection using a preconfigured agent.
 
 **Parameters:**
-- `agent` (string, required): The preconfigured agent to connect to (e.g., `gemini`, `opencode`).
+- `agent` (string, required): The preconfigured agent to connect to (e.g., `gemini`, `opencode`, `omp`, `claude`, `codex`), or `custom`.
 - `connectionId` (string, required): A unique identifier you choose for this connection (e.g., `"frontend-dev"`, `"docs-agent"`).
 - `cwd` (string): Working directory for this specific agent.
+- `command` (string): Executable that starts an ACP server. Required when `agent` is `custom`.
+- `args` (array of strings): Base arguments for a custom agent (e.g., `["acp"]`). Only used when `agent` is `custom`.
 - `env` (object): Environment variables for the agent process.
 - `authMethodId` (string): Auth method ID (e.g., `oauth-personal`).
 - `extraArgs` (array of strings): Additional CLI arguments (e.g., `["--model", "gemini-2.0-flash"]`).
